@@ -184,10 +184,13 @@ textarea {
     </div>
     <div class="pile-grid" id="pile"></div>
     <div class="empty-pile" id="pile-empty">Notes you draw land here so you can look back at them. They're kept in this browser only.</div>
+    <div class="confirm" id="mine-area" hidden>
+      <button class="ghost" id="reset" type="button">Put my notes back in the basket</button>
+      <span class="hint">Only changes what you see. Nobody else is affected.</span>
+    </div>
     <div class="confirm" id="reset-area" hidden>
-      <button class="ghost" id="reset" type="button">Put every note back in the basket</button>
-      <button class="ghost" id="clear" type="button">Delete the read notes</button>
-      <span class="hint">Host controls: only shown at the link ending in #host.</span>
+      <button class="ghost" id="clear" type="button">Delete the notes I've drawn for everyone</button>
+      <span class="hint">Host control, for clearing test notes. Shown only at the link ending in #host.</span>
     </div>
   </section>
 </div>
@@ -215,7 +218,7 @@ textarea {
     reveal: $("reveal"), slips: $("slips"), count: $("count"), draw: $("draw"),
     note: $("note"), add: $("add"), chars: $("chars"), status: $("status"),
     pile: $("pile"), pileEmpty: $("pile-empty"), pileCount: $("pile-count"),
-    resetArea: $("reset-area"), reset: $("reset"), clear: $("clear"), notice: $("notice")
+    resetArea: $("reset-area"), mineArea: $("mine-area"), reset: $("reset"), clear: $("clear"), notice: $("notice")
   };
   let col = null, notes = [], lastShownId = null, firstSnapshot = true;
 
@@ -243,41 +246,44 @@ textarea {
 
   const PLACEHOLDER = '<div class="placeholder"><strong>The basket is waiting</strong>Press “Draw a note” to unfold one. Only you will see it, so read it aloud.</div>';
 
-  // Which notes THIS browser drew: { noteId: drawnAt }. Kept only in this browser.
-  // A note shows here only while its drawnAt still matches, so if the host puts
-  // notes back and someone else draws one, it leaves this person's list.
+  // The shared basket in Firebase is never changed by drawing. Each browser keeps
+  // its own list of the notes it has drawn: { noteId: when it was drawn }.
+  // Everyone can draw every note; nobody sees what anyone else has drawn.
+  // (The old "drawnAt" field on notes is ignored now.)
   const MINE_KEY = "thankfulness-basket:mine";
   let mine = {};
   try { mine = JSON.parse(localStorage.getItem(MINE_KEY) || "{}") || {}; } catch (e) { mine = {}; }
   function saveMine() { try { localStorage.setItem(MINE_KEY, JSON.stringify(mine)); } catch (e) {} }
-  const isMine = (n) => n.drawnAt && mine[n.id] === n.drawnAt;
+  const isMine = (n) => Object.prototype.hasOwnProperty.call(mine, n.id);
 
   function render() {
-    const waiting = notes.filter((n) => !n.drawnAt);
-    const drawn = notes.filter(isMine).sort((a, b) => a.drawnAt - b.drawnAt);
-    const byOthers = notes.filter((n) => n.drawnAt && !isMine(n)).length;
+    const remaining = notes.filter((n) => !isMine(n));
+    const drawn = notes.filter(isMine).sort((a, b) => mine[a.id] - mine[b.id]);
 
     els.slips.textContent = "";
-    const shown = Math.min(waiting.length, 22);
+    const shown = Math.min(remaining.length, 22);
     for (let i = 0; i < shown; i++) {
       const s = scatter(i), span = document.createElement("span");
       span.style.left = s.left + "%"; span.style.top = s.top + "%"; span.style.transform = "rotate(" + s.rot + "deg)";
       els.slips.appendChild(span);
     }
     els.count.textContent = "";
-    if (waiting.length === 0) {
-      els.count.textContent = notes.length ? "The basket is empty. Every note has been read." : "No notes yet. Add the first one.";
+    if (!notes.length) {
+      els.count.textContent = "No notes yet. Add the first one.";
+    } else if (!remaining.length) {
+      els.count.textContent = "You've drawn every note. New ones will show up here as people add them.";
     } else {
-      const b = document.createElement("b"); b.textContent = waiting.length;
-      els.count.append(b, waiting.length === 1 ? " note waiting in the basket" : " notes waiting in the basket");
+      const b = document.createElement("b"); b.textContent = remaining.length;
+      els.count.append(b, remaining.length === 1 ? " note left for you to draw" : " notes left for you to draw");
     }
-    if (byOthers) {
+    if (notes.length) {
       const s = document.createElement("div");
       s.className = "hint";
-      s.textContent = byOthers + (byOthers === 1 ? " note drawn" : " notes drawn") + " by others so far";
+      s.textContent = notes.length + (notes.length === 1 ? " note" : " notes") + " in the shared basket";
       els.count.appendChild(s);
     }
-    els.draw.disabled = !col || waiting.length === 0;
+    els.draw.disabled = !col || remaining.length === 0;
+    els.mineArea.hidden = drawn.length === 0;
 
     const current = drawn[drawn.length - 1];
     if (current && current.id !== lastShownId) {
@@ -319,27 +325,13 @@ textarea {
     updateAddButton();
   });
 
-  els.draw.addEventListener("click", async () => {
-    const waiting = notes.filter((n) => !n.drawnAt);
-    if (!waiting.length || !col) return;
-    els.draw.disabled = true;
-    // Shuffle, then claim the first note nobody else has claimed in the meantime.
-    const order = waiting.slice().sort(() => Math.random() - 0.5);
-    let got = null;
-    try {
-      for (const pick of order) {
-        const ref = col.doc(pick.id), stamp = Date.now();
-        const ok = await firebase.firestore().runTransaction(async (tx) => {
-          const snap = await tx.get(ref);
-          if (!snap.exists || Number(snap.data().drawnAt)) return false;
-          tx.update(ref, { drawnAt: stamp });
-          return true;
-        });
-        if (ok) { got = { id: pick.id, drawnAt: stamp }; break; }
-      }
-    } catch (e) { got = null; }
-    if (got) { mine[got.id] = got.drawnAt; saveMine(); }
-    else els.count.textContent = "That draw didn't go through. Try again.";
+  // Drawing happens only in this browser; nothing is written to the shared basket.
+  els.draw.addEventListener("click", () => {
+    const remaining = notes.filter((n) => !isMine(n));
+    if (!remaining.length) return;
+    const pick = remaining[Math.floor(Math.random() * remaining.length)];
+    mine[pick.id] = Date.now();
+    saveMine();
     render();
   });
 
@@ -360,13 +352,25 @@ textarea {
       btn.disabled = false; btn.textContent = label; btn.classList.remove("danger");
     });
   }
-  const drawnNotes = () => notes.filter((x) => x.drawnAt);
-  twoTap(els.reset, "Put every note back in the basket",
-    () => drawnNotes().length ? "Yes, put them all back" : "",
-    async () => { for (const n of drawnNotes()) { try { await col.doc(n.id).update({ drawnAt: 0 }); } catch (e) {} } });
-  twoTap(els.clear, "Delete the read notes",
-    () => { const k = drawnNotes().length; return k ? "Yes, delete " + k + (k === 1 ? " note" : " notes") + " for good" : ""; },
-    async () => { for (const n of drawnNotes()) { try { await col.doc(n.id).delete(); } catch (e) {} } });
+  const myNotes = () => notes.filter(isMine);
+  // Anyone: forget this browser's draws so every note is back in their basket.
+  twoTap(els.reset, "Put my notes back in the basket",
+    () => myNotes().length ? "Yes, put my notes back" : "",
+    async () => { mine = {}; saveMine(); lastShownId = "reset"; render(); });
+  // Host only: remove the notes this browser drew from the shared basket for good.
+  // (Security rules only allow deleting a note whose drawnAt is set, so mark it first.)
+  twoTap(els.clear, "Delete the notes I've drawn for everyone",
+    () => { const k = myNotes().length; return k ? "Yes, delete " + k + (k === 1 ? " note" : " notes") + " for everyone" : ""; },
+    async () => {
+      for (const n of myNotes()) {
+        try {
+          if (!n.drawnAt) await col.doc(n.id).update({ drawnAt: Date.now() });
+          await col.doc(n.id).delete();
+          delete mine[n.id];
+        } catch (e) {}
+      }
+      saveMine();
+    });
 
   function start() {
     if (!window.firebase) { showNotice("The page couldn't load its storage. Check your connection and reload."); els.count.textContent = "The basket can't open right now."; return; }
