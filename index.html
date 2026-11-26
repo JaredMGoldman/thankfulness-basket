@@ -145,7 +145,7 @@ textarea {
   <header>
     <div class="eyebrow">Thanksgiving · Thursday, November 26</div>
     <h1>Thankfulness Basket</h1>
-    <p class="lede">Fold a note into the basket. No names are kept. When the family gathers on the call, draw them out one at a time and read them aloud.</p>
+    <p class="lede">Fold a note into the basket. No names are kept. When the family gathers on the call, take turns drawing a note. Only the person who draws it sees it, so read it aloud.</p>
   </header>
 
   <div id="notice" class="notice" hidden></div>
@@ -153,7 +153,7 @@ textarea {
   <div class="main">
     <section class="stage" aria-label="The basket">
       <div class="reveal" id="reveal" aria-live="polite">
-        <div class="placeholder"><strong>The basket is waiting</strong>Press “Draw a note” to unfold one for everyone at once.</div>
+        <div class="placeholder"><strong>The basket is waiting</strong>Press “Draw a note” to unfold one. Only you will see it, so read it aloud.</div>
       </div>
       <div class="basket" aria-hidden="true">
         <div class="slips" id="slips"></div>
@@ -179,11 +179,11 @@ textarea {
 
   <section class="pile" aria-labelledby="pile-h">
     <div class="pile-head">
-      <h2 id="pile-h">Already read</h2>
+      <h2 id="pile-h">Notes you've drawn</h2>
       <span id="pile-count"></span>
     </div>
     <div class="pile-grid" id="pile"></div>
-    <div class="empty-pile" id="pile-empty">Notes you draw land here so you can look back at them.</div>
+    <div class="empty-pile" id="pile-empty">Notes you draw land here so you can look back at them. They're kept in this browser only.</div>
     <div class="confirm" id="reset-area" hidden>
       <button class="ghost" id="reset" type="button">Put every note back in the basket</button>
       <button class="ghost" id="clear" type="button">Delete the read notes</button>
@@ -241,11 +241,21 @@ textarea {
     return card;
   }
 
-  const PLACEHOLDER = '<div class="placeholder"><strong>The basket is waiting</strong>Press “Draw a note” to unfold one for everyone at once.</div>';
+  const PLACEHOLDER = '<div class="placeholder"><strong>The basket is waiting</strong>Press “Draw a note” to unfold one. Only you will see it, so read it aloud.</div>';
+
+  // Which notes THIS browser drew: { noteId: drawnAt }. Kept only in this browser.
+  // A note shows here only while its drawnAt still matches, so if the host puts
+  // notes back and someone else draws one, it leaves this person's list.
+  const MINE_KEY = "thankfulness-basket:mine";
+  let mine = {};
+  try { mine = JSON.parse(localStorage.getItem(MINE_KEY) || "{}") || {}; } catch (e) { mine = {}; }
+  function saveMine() { try { localStorage.setItem(MINE_KEY, JSON.stringify(mine)); } catch (e) {} }
+  const isMine = (n) => n.drawnAt && mine[n.id] === n.drawnAt;
 
   function render() {
     const waiting = notes.filter((n) => !n.drawnAt);
-    const drawn = notes.filter((n) => n.drawnAt).sort((a, b) => a.drawnAt - b.drawnAt);
+    const drawn = notes.filter(isMine).sort((a, b) => a.drawnAt - b.drawnAt);
+    const byOthers = notes.filter((n) => n.drawnAt && !isMine(n)).length;
 
     els.slips.textContent = "";
     const shown = Math.min(waiting.length, 22);
@@ -261,12 +271,18 @@ textarea {
       const b = document.createElement("b"); b.textContent = waiting.length;
       els.count.append(b, waiting.length === 1 ? " note waiting in the basket" : " notes waiting in the basket");
     }
+    if (byOthers) {
+      const s = document.createElement("div");
+      s.className = "hint";
+      s.textContent = byOthers + (byOthers === 1 ? " note drawn" : " notes drawn") + " by others so far";
+      els.count.appendChild(s);
+    }
     els.draw.disabled = !col || waiting.length === 0;
 
     const current = drawn[drawn.length - 1];
     if (current && current.id !== lastShownId) {
       els.reveal.textContent = "";
-      els.reveal.appendChild(slipCard(current.text, "Note " + drawn.length + " of " + notes.length, !firstSnapshot));
+      els.reveal.appendChild(slipCard(current.text, "Your note " + drawn.length + " · read it aloud", !firstSnapshot));
       lastShownId = current.id;
     } else if (!current && lastShownId !== null) {
       lastShownId = null;
@@ -276,7 +292,7 @@ textarea {
     els.pile.textContent = "";
     drawn.slice(0, -1).reverse().forEach((n) => els.pile.appendChild(slipCard(n.text, "", false)));
     els.pileEmpty.hidden = drawn.length > 1;
-    els.pileCount.textContent = drawn.length ? drawn.length + " read" : "";
+    els.pileCount.textContent = drawn.length ? drawn.length + " drawn by you" : "";
     firstSnapshot = false;
   }
 
@@ -307,9 +323,23 @@ textarea {
     const waiting = notes.filter((n) => !n.drawnAt);
     if (!waiting.length || !col) return;
     els.draw.disabled = true;
-    const pick = waiting[Math.floor(Math.random() * waiting.length)];
-    try { await col.doc(pick.id).update({ drawnAt: Date.now() }); }
-    catch (e) { els.count.textContent = "That draw didn't go through. Try again."; }
+    // Shuffle, then claim the first note nobody else has claimed in the meantime.
+    const order = waiting.slice().sort(() => Math.random() - 0.5);
+    let got = null;
+    try {
+      for (const pick of order) {
+        const ref = col.doc(pick.id), stamp = Date.now();
+        const ok = await firebase.firestore().runTransaction(async (tx) => {
+          const snap = await tx.get(ref);
+          if (!snap.exists || Number(snap.data().drawnAt)) return false;
+          tx.update(ref, { drawnAt: stamp });
+          return true;
+        });
+        if (ok) { got = { id: pick.id, drawnAt: stamp }; break; }
+      }
+    } catch (e) { got = null; }
+    if (got) { mine[got.id] = got.drawnAt; saveMine(); }
+    else els.count.textContent = "That draw didn't go through. Try again.";
     render();
   });
 
