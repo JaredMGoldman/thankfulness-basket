@@ -286,7 +286,7 @@ textarea {
     const current = drawn[drawn.length - 1];
     if (current && current.id !== lastShownId) {
       els.reveal.textContent = "";
-      els.reveal.appendChild(slipCard(current.text, "Your note " + drawn.length + " · read it aloud", !firstSnapshot));
+      els.reveal.appendChild(slipCard(current.text, "", !firstSnapshot));
       lastShownId = current.id;
     } else if (!current && lastShownId !== null) {
       lastShownId = null;
