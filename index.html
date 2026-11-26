@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Thankfulness Basket</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Caveat:wght@500;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap">
+<style>
+/* Layout: one centered column — the basket is the hero; add-a-note sits beside it on wide screens, read notes collect below like a pile on the table. */
+:root {
+  --bg: #F6EFDD;
+  --surface: #FFFBF1;
+  --ink: #3A2618;
+  --muted: #7A6553;
+  --line: #E3D5B8;
+  --cranberry: #9B2C3B;
+  --cranberry-ink: #FFF6F0;
+  --wicker: #B9853F;
+  --wicker-dark: #8A5E26;
+  --slip: #FFFDF6;
+  --slip-shadow: rgba(80, 50, 20, .18);
+  --f-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --f-body: "Nunito Sans", "Segoe UI", system-ui, sans-serif;
+  --f-hand: "Caveat", "Bradley Hand", "Segoe Print", cursive;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1F1712; --surface: #2A201A; --ink: #F3E7D3; --muted: #B9A48C; --line: #3E3026;
+    --cranberry: #D2566A; --cranberry-ink: #1F1712; --wicker: #A9783A; --wicker-dark: #6E4A1F;
+    --slip: #F7EEDC; --slip-shadow: rgba(0,0,0,.45); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1F1712; --surface: #2A201A; --ink: #F3E7D3; --muted: #B9A48C; --line: #3E3026;
+  --cranberry: #D2566A; --cranberry-ink: #1F1712; --wicker: #A9783A; --wicker-dark: #6E4A1F;
+  --slip: #F7EEDC; --slip-shadow: rgba(0,0,0,.45); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { color-scheme: light; }
+body { margin: 0; }
+img { max-width: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 56px;
+}
+.wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 32px; }
+header { text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; color: var(--cranberry); }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1.05; margin: 0; text-wrap: balance; letter-spacing: -.01em; }
+.lede { margin: 0; color: var(--muted); max-width: 52ch; text-wrap: balance; }
+h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.3rem; margin: 0; }
+.main { display: grid; grid-template-columns: 1.25fr 1fr; gap: 28px; align-items: start; }
+@media (max-width: 760px) { .main { grid-template-columns: 1fr; } }
+.main > * { min-width: 0; }
+
+/* Basket stage */
+.stage { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.reveal { width: 100%; min-height: 170px; display: grid; place-items: center; }
+.slip-card {
+  background: var(--slip); color: #3A2618; width: min(100%, 440px); padding: 26px 28px 22px; border-radius: 4px;
+  box-shadow: 0 10px 28px var(--slip-shadow); transform: rotate(-1.2deg); position: relative;
+  background-image: repeating-linear-gradient(transparent 0 33px, rgba(155,44,59,.13) 33px 34px);
+  background-position: 0 14px;
+}
+.slip-card.unfold { animation: unfold .9s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes unfold {
+  0% { transform: translateY(70px) rotate(6deg) scaleY(.15); opacity: 0; }
+  55% { transform: translateY(-6px) rotate(-2deg) scaleY(1.03); opacity: 1; }
+  100% { transform: rotate(-1.2deg) scaleY(1); }
+}
+.slip-card p { font-family: var(--f-hand); font-size: 1.75rem; line-height: 34px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.slip-card .meta { font-family: var(--f-body); font-size: 12px; color: #8A7360; margin-top: 12px; text-align: right; letter-spacing: .04em; }
+.placeholder { text-align: center; color: var(--muted); font-size: 15px; max-width: 34ch; }
+.placeholder strong { display: block; font-family: var(--f-hand); font-size: 1.9rem; color: var(--ink); font-weight: 700; line-height: 1.1; margin-bottom: 4px; }
+
+.basket { position: relative; width: min(100%, 340px); aspect-ratio: 340 / 210; max-width: 100%; }
+.slips { position: absolute; left: 12%; right: 12%; top: 4%; height: 40%; }
+.slips span {
+  position: absolute; width: 46px; height: 30px; background: var(--slip); border-radius: 2px;
+  box-shadow: 0 2px 4px var(--slip-shadow); transition: transform .4s;
+}
+.slips span::after { content: ""; position: absolute; inset: 45% 0 auto; border-top: 1px solid rgba(155,44,59,.25); }
+.bowl {
+  position: absolute; left: 4%; right: 4%; top: 30%; bottom: 0; border-radius: 10px 10px 48% 48% / 10px 10px 60% 60%;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 14px, rgba(0,0,0,.16) 14px 16px),
+    repeating-linear-gradient(0deg, var(--wicker) 0 11px, var(--wicker-dark) 11px 13px);
+  box-shadow: inset 0 -14px 24px rgba(0,0,0,.22), 0 12px 22px var(--slip-shadow);
+}
+.rim {
+  position: absolute; left: 1%; right: 1%; top: 26%; height: 14%; border-radius: 999px;
+  background: repeating-linear-gradient(115deg, var(--wicker-dark) 0 7px, var(--wicker) 7px 14px);
+  box-shadow: 0 3px 6px rgba(0,0,0,.2);
+}
+.count { font-family: var(--f-display); font-weight: 500; font-size: 1.05rem; text-align: center; font-variant-numeric: tabular-nums; }
+.count b { color: var(--cranberry); font-weight: 700; }
+
+button {
+  font: 700 1rem var(--f-body); border: 0; border-radius: 999px; padding: 12px 22px; cursor: pointer;
+  background: var(--cranberry); color: var(--cranberry-ink); transition: transform .15s, opacity .15s;
+}
+button:hover:not(:disabled) { transform: translateY(-1px); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:focus-visible, textarea:focus-visible { outline: 3px solid var(--wicker); outline-offset: 2px; }
+button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); padding: 8px 16px; font-size: .9rem; font-weight: 600; }
+button.ghost.danger { color: var(--cranberry); border-color: var(--cranberry); }
+
+/* Add a note */
+.add { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 12px; }
+.add p { margin: 0; color: var(--muted); font-size: 14px; }
+textarea {
+  width: 100%; min-height: 150px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px;
+  font-family: var(--f-hand); font-size: 1.5rem; line-height: 1.3; background: var(--slip); color: #3A2618;
+}
+.row { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.hint { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.status { font-size: 14px; min-height: 1.4em; color: var(--muted); }
+.status.ok { color: var(--cranberry); font-weight: 600; }
+
+/* Read pile */
+.pile { display: flex; flex-direction: column; gap: 16px; }
+.pile-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.pile-head span { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.pile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.pile-grid .slip-card { width: 100%; padding: 16px 18px 12px; box-shadow: 0 4px 12px var(--slip-shadow); background-image: none; }
+.pile-grid .slip-card:nth-child(3n+1) { transform: rotate(-.8deg); }
+.pile-grid .slip-card:nth-child(3n+2) { transform: rotate(.7deg); }
+.pile-grid .slip-card:nth-child(3n) { transform: rotate(-.2deg); }
+.pile-grid .slip-card p { font-size: 1.35rem; line-height: 1.25; }
+.empty-pile { color: var(--muted); font-size: 14px; }
+.confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+.notice { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; font-size: 14px; color: var(--muted); text-align: center; }
+@media (prefers-reduced-motion: reduce) { .slip-card.unfold { animation: none; } * { transition: none !important; } }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Thanksgiving · Thursday, November 26</div>
+    <h1>Thankfulness Basket</h1>
+    <p class="lede">Fold a note into the basket. No names are kept. When the family gathers on the call, draw them out one at a time and read them aloud.</p>
+  </header>
+
+  <div id="notice" class="notice" hidden></div>
+
+  <div class="main">
+    <section class="stage" aria-label="The basket">
+      <div class="reveal" id="reveal" aria-live="polite">
+        <div class="placeholder"><strong>The basket is waiting</strong>Press “Draw a note” to unfold one for everyone at once.</div>
+      </div>
+      <div class="basket" aria-hidden="true">
+        <div class="slips" id="slips"></div>
+        <div class="rim"></div>
+        <div class="bowl"></div>
+      </div>
+      <div class="count" id="count">Opening the basket…</div>
+      <button id="draw" type="button" disabled>Draw a note</button>
+    </section>
+
+    <section class="add" aria-labelledby="add-h">
+      <h2 id="add-h">Add a note</h2>
+      <p>What are you thankful for this year? Add as many notes as you like. Your name is never attached.</p>
+      <label for="note" class="hint" style="position:absolute;left:-9999px">Your note</label>
+      <textarea id="note" maxlength="600" placeholder="I'm thankful for…"></textarea>
+      <div class="row">
+        <span class="hint" id="chars">0 / 600</span>
+        <button id="add" type="button" disabled>Fold it into the basket</button>
+      </div>
+      <div class="status" id="status" role="status"></div>
+    </section>
+  </div>
+
+  <section class="pile" aria-labelledby="pile-h">
+    <div class="pile-head">
+      <h2 id="pile-h">Already read</h2>
+      <span id="pile-count"></span>
+    </div>
+    <div class="pile-grid" id="pile"></div>
+    <div class="empty-pile" id="pile-empty">Notes you draw land here so you can look back at them.</div>
+    <div class="confirm" id="reset-area" hidden>
+      <button class="ghost" id="reset" type="button">Put every note back in the basket</button>
+      <button class="ghost" id="clear" type="button">Delete the read notes</button>
+      <span class="hint">Host controls: only shown at the link ending in #host.</span>
+    </div>
+  </section>
+</div>
+
+<!-- Firebase (free Spark plan). Paste your project's settings below. -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+  // ⬇⬇⬇  STEP 4 OF THE SETUP: replace this whole object with the one Firebase shows you  ⬇⬇⬇
+  const firebaseConfig = {
+    apiKey: "PASTE_HERE",
+    authDomain: "PASTE_HERE",
+    projectId: "PASTE_HERE",
+    storageBucket: "PASTE_HERE",
+    messagingSenderId: "PASTE_HERE",
+    appId: "PASTE_HERE"
+  };
+  // ⬆⬆⬆  nothing below this line needs changing  ⬆⬆⬆
+</script>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    reveal: $("reveal"), slips: $("slips"), count: $("count"), draw: $("draw"),
+    note: $("note"), add: $("add"), chars: $("chars"), status: $("status"),
+    pile: $("pile"), pileEmpty: $("pile-empty"), pileCount: $("pile-count"),
+    resetArea: $("reset-area"), reset: $("reset"), clear: $("clear"), notice: $("notice")
+  };
+  let col = null, notes = [], lastShownId = null, firstSnapshot = true;
+
+  function showNotice(text) { els.notice.textContent = text; els.notice.hidden = false; }
+
+  // Host controls appear only when the address ends in #host
+  function syncHost() { els.resetArea.hidden = location.hash !== "#host"; }
+  window.addEventListener("hashchange", syncHost);
+  syncHost();
+
+  function scatter(i) {
+    const r = (n) => { const x = Math.sin((i + 1) * n) * 10000; return x - Math.floor(x); };
+    return { left: 4 + r(12.9898) * 76, top: r(78.233) * 60, rot: -35 + r(37.719) * 70 };
+  }
+
+  function slipCard(text, meta, unfold) {
+    const card = document.createElement("article");
+    card.className = "slip-card" + (unfold ? " unfold" : "");
+    const p = document.createElement("p");
+    p.textContent = text;
+    card.appendChild(p);
+    if (meta) { const m = document.createElement("div"); m.className = "meta"; m.textContent = meta; card.appendChild(m); }
+    return card;
+  }
+
+  const PLACEHOLDER = '<div class="placeholder"><strong>The basket is waiting</strong>Press “Draw a note” to unfold one for everyone at once.</div>';
+
+  function render() {
+    const waiting = notes.filter((n) => !n.drawnAt);
+    const drawn = notes.filter((n) => n.drawnAt).sort((a, b) => a.drawnAt - b.drawnAt);
+
+    els.slips.textContent = "";
+    const shown = Math.min(waiting.length, 22);
+    for (let i = 0; i < shown; i++) {
+      const s = scatter(i), span = document.createElement("span");
+      span.style.left = s.left + "%"; span.style.top = s.top + "%"; span.style.transform = "rotate(" + s.rot + "deg)";
+      els.slips.appendChild(span);
+    }
+    els.count.textContent = "";
+    if (waiting.length === 0) {
+      els.count.textContent = notes.length ? "The basket is empty. Every note has been read." : "No notes yet. Add the first one.";
+    } else {
+      const b = document.createElement("b"); b.textContent = waiting.length;
+      els.count.append(b, waiting.length === 1 ? " note waiting in the basket" : " notes waiting in the basket");
+    }
+    els.draw.disabled = !col || waiting.length === 0;
+
+    const current = drawn[drawn.length - 1];
+    if (current && current.id !== lastShownId) {
+      els.reveal.textContent = "";
+      els.reveal.appendChild(slipCard(current.text, "Note " + drawn.length + " of " + notes.length, !firstSnapshot));
+      lastShownId = current.id;
+    } else if (!current && lastShownId !== null) {
+      lastShownId = null;
+      els.reveal.innerHTML = PLACEHOLDER;
+    }
+
+    els.pile.textContent = "";
+    drawn.slice(0, -1).reverse().forEach((n) => els.pile.appendChild(slipCard(n.text, "", false)));
+    els.pileEmpty.hidden = drawn.length > 1;
+    els.pileCount.textContent = drawn.length ? drawn.length + " read" : "";
+    firstSnapshot = false;
+  }
+
+  function updateAddButton() {
+    els.chars.textContent = els.note.value.length + " / 600";
+    els.add.disabled = !col || els.note.value.trim().length === 0;
+  }
+  els.note.addEventListener("input", updateAddButton);
+
+  els.add.addEventListener("click", async () => {
+    const text = els.note.value.trim();
+    if (!text || !col) return;
+    els.add.disabled = true;
+    els.status.className = "status"; els.status.textContent = "Folding…";
+    try {
+      // Only the words are stored: no name, no device, no timestamp.
+      await col.add({ text: text.slice(0, 600), drawnAt: 0 });
+      els.note.value = "";
+      els.status.className = "status ok"; els.status.textContent = "Your note is in the basket.";
+    } catch (e) {
+      els.status.className = "status";
+      els.status.textContent = "That note didn't go in. Check your connection and try again.";
+    }
+    updateAddButton();
+  });
+
+  els.draw.addEventListener("click", async () => {
+    const waiting = notes.filter((n) => !n.drawnAt);
+    if (!waiting.length || !col) return;
+    els.draw.disabled = true;
+    const pick = waiting[Math.floor(Math.random() * waiting.length)];
+    try { await col.doc(pick.id).update({ drawnAt: Date.now() }); }
+    catch (e) { els.count.textContent = "That draw didn't go through. Try again."; }
+    render();
+  });
+
+  // Two-tap confirm used by both host buttons
+  function twoTap(btn, label, confirmLabel, action) {
+    let armed = false, t = null;
+    btn.addEventListener("click", async () => {
+      if (!col) return;
+      if (!armed) {
+        const text = confirmLabel();
+        if (!text) return;
+        armed = true; btn.textContent = text; btn.classList.add("danger");
+        t = setTimeout(() => { armed = false; btn.textContent = label; btn.classList.remove("danger"); }, 5000);
+        return;
+      }
+      clearTimeout(t); armed = false; btn.disabled = true;
+      await action();
+      btn.disabled = false; btn.textContent = label; btn.classList.remove("danger");
+    });
+  }
+  const drawnNotes = () => notes.filter((x) => x.drawnAt);
+  twoTap(els.reset, "Put every note back in the basket",
+    () => drawnNotes().length ? "Yes, put them all back" : "",
+    async () => { for (const n of drawnNotes()) { try { await col.doc(n.id).update({ drawnAt: 0 }); } catch (e) {} } });
+  twoTap(els.clear, "Delete the read notes",
+    () => { const k = drawnNotes().length; return k ? "Yes, delete " + k + (k === 1 ? " note" : " notes") + " for good" : ""; },
+    async () => { for (const n of drawnNotes()) { try { await col.doc(n.id).delete(); } catch (e) {} } });
+
+  function start() {
+    if (!window.firebase) { showNotice("The page couldn't load its storage. Check your connection and reload."); els.count.textContent = "The basket can't open right now."; return; }
+    if (!firebaseConfig || String(firebaseConfig.projectId).indexOf("PASTE") === 0) {
+      showNotice("Almost ready: paste your Firebase settings into this file (see step 4 of the setup).");
+      els.count.textContent = "The basket isn't connected yet.";
+      return;
+    }
+    try {
+      firebase.initializeApp(firebaseConfig);
+      col = firebase.firestore().collection("notes");
+    } catch (e) { showNotice("The Firebase settings in this file look wrong. Copy them again from Firebase."); return; }
+    updateAddButton();
+    const timer = setTimeout(() => { if (firstSnapshot) els.count.textContent = "Still reaching the basket… check your connection."; }, 10000);
+    col.onSnapshot((snap) => {
+      if (!snap.metadata.fromCache) clearTimeout(timer);
+      notes = snap.docs.map((d) => { const v = d.data() || {}; return { id: d.id, text: String(v.text || ""), drawnAt: Number(v.drawnAt) || 0 }; });
+      render();
+    }, (err) => {
+      clearTimeout(timer);
+      els.count.textContent = "The basket can't be reached right now.";
+      showNotice(err && err.code === "permission-denied"
+        ? "Firebase refused the connection. Check that the security rules from step 3 were published."
+        : "The basket can't be reached. Reload the page to try again.");
+    });
+  }
+  start();
+})();
+</script>
+</body>
+</html>
